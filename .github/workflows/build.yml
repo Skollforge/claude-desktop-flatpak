@@ -82,7 +82,9 @@ jobs:
       - name: Construire
         run: |
           mkdir -p public
-          flatpak run org.flatpak.Builder --user --force-clean --install-deps-from=flathub \
+          # dbus-run-session : l'atelier pilote Flatpak via le bus de session
+          # D-Bus, absent sur un serveur sans écran ; on en crée un temporaire.
+          dbus-run-session -- flatpak run org.flatpak.Builder --user --force-clean --install-deps-from=flathub \
             --disable-rofiles-fuse --default-branch=stable \
             --repo=public/repo build-dir "$MANIFEST"
 
