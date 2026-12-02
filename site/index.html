@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claude Desktop — unofficial Flatpak repository</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    pre { background: color-mix(in srgb, currentColor 8%, transparent); padding: .8rem; overflow-x: auto; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Claude Desktop — unofficial Flatpak repository</h1>
+  <p>Not affiliated with Anthropic. No Anthropic binary is hosted here: the official
+     <code>.deb</code> is downloaded from <code>downloads.claude.ai</code> on your machine
+     at install time and verified by its SHA-256 checksum.</p>
+  <pre>flatpak remote-add --user --if-not-exists skollforge-claude \
+  https://skollforge.github.io/claude-desktop-flatpak/skollforge-claude.flatpakrepo
+flatpak install --user skollforge-claude io.github.Skollforge.ClaudeDesktop</pre>
+  <p>Requires the Flathub remote (for the runtime). Source, security notes and issues:
+     <a href="https://github.com/Skollforge/claude-desktop-flatpak">github.com/Skollforge/claude-desktop-flatpak</a>.</p>
+</body>
+</html>

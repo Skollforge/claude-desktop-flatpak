@@ -29,6 +29,8 @@ base: org.electronjs.Electron2.BaseApp
 base-version: '26.08'
 command: claude-desktop
 separate-locales: false
+build-options:
+  no-debuginfo: true   # Uniquement des scripts : pas d'extension .Debug à publier
 
 finish-args:
   # --- Affichage -------------------------------------------------------------

@@ -1,0 +1,7 @@
+[Flatpak Repo]
+Title=Claude Desktop (unofficial, Skollforge)
+Url=https://skollforge.github.io/claude-desktop-flatpak/repo/
+Homepage=https://github.com/Skollforge/claude-desktop-flatpak
+Comment=Unofficial Flatpak of Claude Desktop — no Anthropic binary redistributed
+Description=Official Claude Desktop .deb downloaded at install time from downloads.claude.ai and verified by SHA-256. Requires the Flathub remote for runtimes.
+GPGKey=mDMEaw/OBxYJKwYBBAHaRw8BAQdA4hSqU9fOmncg0tHuEkaAa2ioMNUCNS66AKv2y7oI56q0Y1Nrb2xsZm9yZ2UgRmxhdHBhayBzaWduaW5nIChjbGF1ZGUtZGVza3RvcC1mbGF0cGFrKSA8MjUzMjc3MTExK1Nrb2xsZm9yZ2VAdXNlcnMubm9yZXBseS5naXRodWIuY29tPoiQBBMWCgA4FiEEuENDr6D87J9cLBOm2EO4sGuenvEFAmsPzgcCGwMFCwkIBwIGFQoJCAsCBBYCAwECHgECF4AACgkQ2EO4sGuenvFxiQD/WKvLtZXokxveVzMYupR5Cjhc+aP1BQffE8KI6zBP2lUA+wd/klCIqYuGjJZevljHDS7bCGEcrrXrMxBO08VlkD8N

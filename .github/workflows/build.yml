@@ -1,0 +1,104 @@
+# =============================================================================
+#  Construction et publication du dépôt Flatpak (GitHub Pages)
+#
+#  - chaque jour : vérifie la version officielle ; si elle a changé, met à jour
+#    le manifeste (commit), puis reconstruit et republie ;
+#  - à chaque envoi sur main (ou à la main) : reconstruit et republie.
+#  Le dépôt publié ne contient que l'emballage : le .deb d'Anthropic est
+#  téléchargé chez l'utilisateur (extra-data).
+# =============================================================================
+name: Build & publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * *"   # tous les jours à 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write   # commit de la nouvelle version
+  pages: write      # publication sur GitHub Pages
+  id-token: write   # exigé par actions/deploy-pages
+
+concurrency:
+  group: build-and-publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.up.outputs.changed }}
+      version: ${{ steps.up.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lire la version officielle
+        id: up
+        run: ./tools/update-version.sh
+
+      - name: Enregistrer la nouvelle version
+        if: steps.up.outputs.changed == 'true'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Claude Desktop ${{ steps.up.outputs.version }}"
+          git push
+
+  build:
+    needs: check
+    # Une exécution planifiée sans nouvelle version ne reconstruit rien.
+    if: github.event_name != 'schedule' || needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      MANIFEST: io.github.Skollforge.ClaudeDesktop.yml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main   # inclut le commit de version éventuel du job précédent
+
+      - name: Outils Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          # Ubuntu 24.04 bloque les espaces de noms utilisateur (AppArmor) :
+          # bubblewrap, le bac à sable de flatpak-builder, en a besoin.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Clé de signature
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+          echo "KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/{print $10; exit}')" >> "$GITHUB_ENV"
+
+      - name: Construire
+        run: |
+          flatpak-builder --user --force-clean --install-deps-from=flathub \
+            --disable-rofiles-fuse --default-branch=stable \
+            --gpg-sign="$KEYID" --repo=public/repo build-dir "$MANIFEST"
+
+      - name: Métadonnées du dépôt
+        run: |
+          flatpak build-update-repo --gpg-sign="$KEYID" --generate-static-deltas \
+            --default-branch=stable --prune --prune-depth=5 \
+            --title="Claude Desktop (unofficial, Skollforge)" public/repo
+
+      - name: Pages du site
+        run: cp site/* skollforge-claude.gpg public/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
