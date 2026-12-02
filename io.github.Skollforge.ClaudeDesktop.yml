@@ -68,6 +68,7 @@ modules:
       - install -Dm755 apply_extra.sh /app/bin/apply_extra
       - install -Dm755 claude-desktop.sh /app/bin/claude-desktop
       - install -Dm755 claude-host-shell.sh /app/bin/claude-host-shell
+      - install -Dm755 host-bash.sh /app/libexec/host-shell/bash
       - install -Dm644 io.github.Skollforge.ClaudeDesktop.desktop -t /app/share/applications/
       - install -Dm644 io.github.Skollforge.ClaudeDesktop.metainfo.xml -t /app/share/metainfo/
     sources:
@@ -83,6 +84,8 @@ modules:
         path: claude-desktop.sh
       - type: file
         path: claude-host-shell.sh
+      - type: file
+        path: host-bash.sh
       - type: file
         path: io.github.Skollforge.ClaudeDesktop.desktop
       - type: file

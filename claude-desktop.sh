@@ -22,7 +22,20 @@ export TMPDIR="${XDG_RUNTIME_DIR}/app/${FLATPAK_ID}"
 # vers le vrai système via flatpak-spawn --host. Si l'autorisation
 # org.freedesktop.Flatpak a été retirée (override), on reste dans la bulle.
 if flatpak-spawn --host true 2>/dev/null; then
-  export CLAUDE_CODE_SHELL_PREFIX=/app/bin/claude-host-shell
+  # Le préfixe doit exister aux deux endroits (bac à sable ET hôte) : copie
+  # dans le dossier de données de l'appli, visible des deux côtés.
+  HOST_SHELL="${XDG_DATA_HOME}/host-shell/claude-host-shell"
+  install -Dm755 /app/bin/claude-host-shell "$HOST_SHELL"
+  export CLAUDE_CODE_SHELL_PREFIX="$HOST_SHELL"
+  # Shell de référence = bash de l'hôte : la photo de l'environnement (PATH…)
+  # est prise sur le vrai système, pas dans le runtime Flatpak.
+  export CLAUDE_CODE_SHELL=/app/libexec/host-shell/bash
+  # La photo recopie le PATH du processus Claude Code (celui du bac à sable).
+  # On y ajoute le PATH réel de l'hôte (lu via un shell de connexion) : les
+  # dossiers de l'hôte n'existent pas dans le bac à sable (sans effet ici),
+  # mais les commandes lancées sur l'hôte trouvent leurs programmes.
+  HOST_PATH=$(flatpak-spawn --host sh -lc 'printf %s "$PATH"' 2>/dev/null || true)
+  [ -n "$HOST_PATH" ] && export PATH="${PATH}:${HOST_PATH}"
 fi
 
 # --- Trousseau ----------------------------------------------------------------
