@@ -1,0 +1,29 @@
+[Desktop Entry]
+Type=Application
+Name=Claude
+GenericName=AI Assistant
+GenericName[fr]=Assistant IA
+Comment=Claude Desktop (unofficial Flatpak packaging)
+Comment[fr]=Claude Desktop (emballage Flatpak non officiel)
+Exec=claude-desktop %U
+Icon=io.github.Skollforge.ClaudeDesktop
+Terminal=false
+StartupNotify=true
+# Identifiant de fenêtre fixé par l'appli elle-même : sert à regrouper ses
+# fenêtres sous cette icône dans la barre des tâches.
+StartupWMClass=com.anthropic.Claude
+SingleMainWindow=true
+Categories=Utility;Development;
+Keywords=AI;Chat;Assistant;Claude;Code;LLM;
+MimeType=x-scheme-handler/claude;application/vnd.anthropic.mcpb;application/vnd.anthropic.skill;
+Actions=NewChat;NewCode;
+
+[Desktop Action NewChat]
+Name=New Chat
+Name[fr]=Nouvelle discussion
+Exec=claude-desktop "claude://claude.ai/new?surface=chat&source=desktop_action"
+
+[Desktop Action NewCode]
+Name=New Claude Code Session
+Name[fr]=Nouvelle session Claude Code
+Exec=claude-desktop "claude://code/new?source=desktop_action"

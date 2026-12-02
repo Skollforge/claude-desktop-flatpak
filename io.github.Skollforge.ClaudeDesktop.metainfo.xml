@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.Skollforge.ClaudeDesktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>Claude</name>
+  <summary>Unofficial Flatpak packaging of Anthropic's Claude Desktop</summary>
+  <developer id="io.github.skollforge">
+    <name>Skollforge (packaging only)</name>
+  </developer>
+  <description>
+    <p>
+      Unofficial Flatpak wrapper for the official Claude Desktop Linux beta.
+      This package contains no Anthropic software: the official .deb is
+      downloaded from downloads.claude.ai at install time and verified by its
+      SHA-256 checksum. Not affiliated with or endorsed by Anthropic.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.Skollforge.ClaudeDesktop.desktop</launchable>
+  <url type="homepage">https://claude.ai/download</url>
+  <url type="vcs-browser">https://github.com/Skollforge/claude-desktop-flatpak</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="6.28899.6" date="2026-12-02"/>
+  </releases>
+</component>

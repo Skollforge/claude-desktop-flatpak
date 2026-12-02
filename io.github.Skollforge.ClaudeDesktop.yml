@@ -1,0 +1,109 @@
+# =============================================================================
+#  Manifeste Flatpak — Claude Desktop (emballage non officiel)
+#
+#  Ce dépôt ne contient AUCUN binaire d'Anthropic. Le .deb officiel est
+#  téléchargé sur la machine de l'utilisateur au moment de l'installation
+#  (technique « extra-data »), depuis downloads.claude.ai, puis vérifié par
+#  son empreinte SHA-256 et sa taille. Seul l'emballage est sous licence MIT.
+#
+#  Construire et installer localement (atelier org.flatpak.Builder) :
+#    flatpak run org.flatpak.Builder --user --force-clean --install-deps-from=flathub \
+#      --disable-rofiles-fuse --repo=repo build-dir io.github.Skollforge.ClaudeDesktop.yml
+#    flatpak remote-add --user --if-not-exists --no-gpg-verify atelier-local repo
+#    flatpak install --user atelier-local io.github.Skollforge.ClaudeDesktop
+#  (--install direct impossible depuis l'atelier : apply_extra a besoin d'un
+#   bac à sable, et on ne peut pas en créer un dans celui de l'atelier.)
+#
+#  Mettre à jour la version : modifier les 2 blocs marqués « VERSION »
+#  (url + sha256 + size), d'après l'index APT officiel :
+#  https://downloads.claude.ai/claude-desktop/apt/stable/dists/stable/main/binary-amd64/Packages
+# =============================================================================
+
+id: io.github.Skollforge.ClaudeDesktop
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+# Base commune des applis Electron sur Flathub : fournit zypak, qui remplace
+# le bac à sable interne de Chromium (incompatible avec celui de Flatpak).
+base: org.electronjs.Electron2.BaseApp
+base-version: '26.08'
+command: claude-desktop
+separate-locales: false
+
+finish-args:
+  # --- Affichage -------------------------------------------------------------
+  - --socket=wayland            # Affichage natif sous Wayland (Plasma 6)
+  - --socket=fallback-x11       # X11 seulement si Wayland est absent
+  - --share=ipc                 # Mémoire partagée exigée par X11
+  - --device=dri                # Accélération graphique (GPU)
+  # --- Réseau ----------------------------------------------------------------
+  - --share=network             # Discussion, connexion au compte, Remote Control
+  # --- Son et micro ----------------------------------------------------------
+  - --socket=pulseaudio         # Haut-parleurs + micro (PipeWire via sa couche Pulse)
+  # --- Fichiers --------------------------------------------------------------
+  - --filesystem=home           # L'onglet Code travaille dans les projets du dossier perso
+  # --- Exécution sur l'hôte (mode « Accès complet ») -------------------------
+  # Permet à flatpak-spawn --host de lancer des commandes sur le vrai système.
+  # C'est ce qui rend le bac à sable surtout symbolique : choix assumé, pour que
+  # l'onglet Code puisse administrer la machine. Retirable par override.
+  - --talk-name=org.freedesktop.Flatpak
+  # --- Trousseau (session et secrets chiffrés) -------------------------------
+  - --talk-name=org.freedesktop.secrets   # Standard « Secret Service » (GNOME, KWallet récent…)
+  - --talk-name=org.kde.kwalletd6         # KWallet de Plasma 6
+  - --talk-name=org.kde.kwalletd5         # KWallet de Plasma 5
+  # --- Intégration au bureau -------------------------------------------------
+  - --talk-name=org.freedesktop.Notifications   # Notifications
+  - --talk-name=org.kde.StatusNotifierWatcher   # Icône dans la barre des tâches
+  # Signal « mise en veille / réveil » : Electron s'en sert pour réagir au
+  # réveil (piste pour le micro qui ne répond plus après une veille).
+  - --system-talk-name=org.freedesktop.login1
+
+modules:
+  # ---------------------------------------------------------------------------
+  #  1. Logiciel d'Anthropic : téléchargé À L'INSTALLATION (extra-data)
+  # ---------------------------------------------------------------------------
+  - name: claude-desktop
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 apply_extra.sh /app/bin/apply_extra
+      - install -Dm755 claude-desktop.sh /app/bin/claude-desktop
+      - install -Dm755 claude-host-shell.sh /app/bin/claude-host-shell
+      - install -Dm644 io.github.Skollforge.ClaudeDesktop.desktop -t /app/share/applications/
+      - install -Dm644 io.github.Skollforge.ClaudeDesktop.metainfo.xml -t /app/share/metainfo/
+    sources:
+      # VERSION (1/2) — le .deb officiel, récupéré sur la machine de l'utilisateur
+      - type: extra-data
+        filename: claude-desktop.deb
+        url: https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_6.28899.6_amd64.deb
+        sha256: 7e381601d86570149643d52e9b89c26575ab12fa788aa41ffdd4cca5b0638cf8
+        size: 191718584
+      - type: file
+        path: apply_extra.sh
+      - type: file
+        path: claude-desktop.sh
+      - type: file
+        path: claude-host-shell.sh
+      - type: file
+        path: io.github.Skollforge.ClaudeDesktop.desktop
+      - type: file
+        path: io.github.Skollforge.ClaudeDesktop.metainfo.xml
+
+  # ---------------------------------------------------------------------------
+  #  2. Icônes : extraites du même .deb officiel au moment de la construction
+  #     (le dépôt Git ne stocke aucun fichier d'Anthropic).
+  # ---------------------------------------------------------------------------
+  - name: icons
+    buildsystem: simple
+    build-commands:
+      - bsdtar -Oxf claude-desktop.deb 'data.tar.*' | bsdtar -xf - './usr/share/icons'
+      - |
+        for png in usr/share/icons/hicolor/*/apps/claude-desktop.png; do
+          size=$(basename "$(dirname "$(dirname "$png")")")
+          install -Dm644 "$png" "/app/share/icons/hicolor/$size/apps/io.github.Skollforge.ClaudeDesktop.png"
+        done
+    sources:
+      # VERSION (2/2) — même fichier, même empreinte que le bloc 1
+      - type: file
+        dest-filename: claude-desktop.deb
+        url: https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_6.28899.6_amd64.deb
+        sha256: 7e381601d86570149643d52e9b89c26575ab12fa788aa41ffdd4cca5b0638cf8
