@@ -67,11 +67,24 @@ jobs:
       - name: Outils Flatpak
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder
+          sudo apt-get install -y flatpak
           # Ubuntu 24.04 bloque les espaces de noms utilisateur (AppArmor) :
-          # bubblewrap, le bac à sable de flatpak-builder, en a besoin.
+          # bubblewrap, le bac à sable de Flatpak, en a besoin.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          # Atelier officiel de Flathub (le même que pour les tests locaux).
+          # Son appstreamcli récent accepte une icône fournie à l'installation
+          # (celui d'Ubuntu refuse : « icon-not-found »).
+          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+
+      # Construction SANS la clé de signature : du code tiers tourne ici
+      # (runtimes, outils), la clé privée n'est importée qu'après.
+      - name: Construire
+        run: |
+          mkdir -p public
+          flatpak run org.flatpak.Builder --user --force-clean --install-deps-from=flathub \
+            --disable-rofiles-fuse --default-branch=stable \
+            --repo=public/repo build-dir "$MANIFEST"
 
       - name: Clé de signature
         env:
@@ -80,15 +93,10 @@ jobs:
           echo "$GPG_PRIVATE_KEY" | gpg --batch --import
           echo "KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/{print $10; exit}')" >> "$GITHUB_ENV"
 
-      - name: Construire
+      - name: Signer et générer les métadonnées du dépôt
         run: |
-          mkdir -p public
-          flatpak-builder --user --force-clean --install-deps-from=flathub \
-            --disable-rofiles-fuse --default-branch=stable \
-            --gpg-sign="$KEYID" --repo=public/repo build-dir "$MANIFEST"
-
-      - name: Métadonnées du dépôt
-        run: |
+          # Signe le commit de l'appli, puis le résumé (summary) du dépôt.
+          flatpak build-sign --gpg-sign="$KEYID" public/repo io.github.Skollforge.ClaudeDesktop stable
           flatpak build-update-repo --gpg-sign="$KEYID" --generate-static-deltas \
             --default-branch=stable --prune --prune-depth=5 \
             --title="Claude Desktop (unofficial, Skollforge)" public/repo
