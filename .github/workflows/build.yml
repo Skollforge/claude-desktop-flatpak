@@ -16,10 +16,9 @@ on:
     - cron: "17 5 * * *"   # tous les jours à 05:17 UTC
   workflow_dispatch:
 
-permissions:
-  contents: write   # commit de la nouvelle version
-  pages: write      # publication sur GitHub Pages
-  id-token: write   # exigé par actions/deploy-pages
+# Aucun droit par défaut : chaque job ne demande que ce dont il a besoin
+# (principe du moindre privilège).
+permissions: {}
 
 concurrency:
   group: build-and-publish
@@ -28,6 +27,8 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # commit de la nouvelle version
     outputs:
       changed: ${{ steps.up.outputs.changed }}
       version: ${{ steps.up.outputs.version }}
@@ -51,12 +52,17 @@ jobs:
     # Une exécution planifiée sans nouvelle version ne reconstruit rien.
     if: github.event_name != 'schedule' || needs.check.outputs.changed == 'true'
     runs-on: ubuntu-24.04
+    # Lecture seule : ce job exécute des outils tiers (apt, flatpak-builder,
+    # runtimes Flathub) ; il ne doit pas pouvoir modifier le dépôt.
+    permissions:
+      contents: read
     env:
       MANIFEST: io.github.Skollforge.ClaudeDesktop.yml
     steps:
       - uses: actions/checkout@v5
         with:
           ref: main   # inclut le commit de version éventuel du job précédent
+          persist-credentials: false   # pas de jeton GitHub laissé dans .git/config
 
       - name: Outils Flatpak
         run: |
@@ -97,6 +103,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-24.04
+    permissions:
+      pages: write      # publication sur GitHub Pages
+      id-token: write   # exigé par actions/deploy-pages
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

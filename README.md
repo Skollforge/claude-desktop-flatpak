@@ -12,17 +12,22 @@ distribution (Fedora, Ubuntu, Arch, NixOS, Bazzite…).
 
 ## How it works — no redistribution
 
-This repository and the published Flatpak contain **no Anthropic binary**.
-They use Flatpak's `extra-data` mechanism:
+This repository and the published Flatpak contain **no Anthropic file** —
+neither binaries nor icons. They use Flatpak's `extra-data` mechanism:
 
 1. at install (and update) time, Flatpak downloads the official `.deb` from
    `downloads.claude.ai`, **on your machine**;
 2. it checks its **SHA-256 checksum and size** against the values in the
    manifest — any mismatch aborts the installation;
-3. `apply_extra.sh` unpacks it inside the Flatpak and deletes the `.deb`.
+3. `apply_extra.sh` unpacks the app and its icons inside the Flatpak and
+   deletes the `.deb`.
 
 A daily GitHub Actions job reads Anthropic's official APT index, updates the
-version and checksum, rebuilds and republishes the repository.
+version and checksum, rebuilds and republishes the repository. It follows the
+same chain of trust as `apt`: the index is accepted only if its `InRelease`
+file is signed by Anthropic's APT key (fingerprint
+`31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE`, copy in [`keys/`](keys/)) and
+still within its `Valid-Until` date.
 
 ## Install
 
@@ -136,10 +141,11 @@ Packaging: [MIT](LICENSE). Claude Desktop: proprietary, © Anthropic.
 ## En français
 
 Flatpak **non officiel** de Claude Desktop (bêta Linux), pour toutes les
-distributions. **Aucun logiciel d'Anthropic n'est redistribué** : le `.deb`
-officiel est téléchargé sur votre machine à l'installation, depuis
-`downloads.claude.ai`, puis vérifié (empreinte SHA-256 + taille). Un robot
-GitHub suit chaque jour la version officielle.
+distributions. **Aucun fichier d'Anthropic n'est redistribué** (ni logiciel,
+ni icône) : le `.deb` officiel est téléchargé sur votre machine à
+l'installation, depuis `downloads.claude.ai`, puis vérifié (empreinte SHA-256
++ taille). Un robot GitHub suit chaque jour la version officielle, en
+vérifiant la signature de l'index APT avec la clé d'Anthropic.
 
 ⚠️ L'onglet **Code** exécute ses commandes **sur le système hôte**
 (`flatpak-spawn --host`) : le bac à sable est surtout symbolique. Le gain est

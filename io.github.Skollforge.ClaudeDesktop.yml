@@ -14,8 +14,8 @@
 #  (--install direct impossible depuis l'atelier : apply_extra a besoin d'un
 #   bac à sable, et on ne peut pas en créer un dans celui de l'atelier.)
 #
-#  Mettre à jour la version : modifier les 2 blocs marqués « VERSION »
-#  (url + sha256 + size), d'après l'index APT officiel :
+#  Mettre à jour la version : ./tools/update-version.sh (url + sha256 + size
+#  du bloc « VERSION »), d'après l'index APT officiel, vérifié par sa signature :
 #  https://downloads.claude.ai/claude-desktop/apt/stable/dists/stable/main/binary-amd64/Packages
 # =============================================================================
 
@@ -74,7 +74,7 @@ modules:
       - install -Dm644 io.github.Skollforge.ClaudeDesktop.desktop -t /app/share/applications/
       - install -Dm644 io.github.Skollforge.ClaudeDesktop.metainfo.xml -t /app/share/metainfo/
     sources:
-      # VERSION (1/2) — le .deb officiel, récupéré sur la machine de l'utilisateur
+      # VERSION — le .deb officiel, récupéré sur la machine de l'utilisateur
       - type: extra-data
         filename: claude-desktop.deb
         url: https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_6.28899.6_amd64.deb
@@ -93,22 +93,6 @@ modules:
       - type: file
         path: io.github.Skollforge.ClaudeDesktop.metainfo.xml
 
-  # ---------------------------------------------------------------------------
-  #  2. Icônes : extraites du même .deb officiel au moment de la construction
-  #     (le dépôt Git ne stocke aucun fichier d'Anthropic).
-  # ---------------------------------------------------------------------------
-  - name: icons
-    buildsystem: simple
-    build-commands:
-      - bsdtar -Oxf claude-desktop.deb 'data.tar.*' | bsdtar -xf - './usr/share/icons'
-      - |
-        for png in usr/share/icons/hicolor/*/apps/claude-desktop.png; do
-          size=$(basename "$(dirname "$(dirname "$png")")")
-          install -Dm644 "$png" "/app/share/icons/hicolor/$size/apps/io.github.Skollforge.ClaudeDesktop.png"
-        done
-    sources:
-      # VERSION (2/2) — même fichier, même empreinte que le bloc 1
-      - type: file
-        dest-filename: claude-desktop.deb
-        url: https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_6.28899.6_amd64.deb
-        sha256: 7e381601d86570149643d52e9b89c26575ab12fa788aa41ffdd4cca5b0638cf8
+  # Pas de module « icônes » : apply_extra.sh les copie depuis le .deb, sur la
+  # machine de l'utilisateur. Le dépôt publié ne contient ainsi aucun fichier
+  # d'Anthropic (ni binaire, ni icône).
