@@ -24,8 +24,8 @@ neither binaries nor icons. They use Flatpak's `extra-data` mechanism:
 
 A daily GitHub Actions job reads Anthropic's official APT index, updates the
 version and checksum, rebuilds and republishes the repository. It follows the
-same chain of trust as `apt`: the index is accepted only if its `InRelease`
-file is signed by Anthropic's APT key (fingerprint
+same chain of trust as `apt`: the index is accepted only if its `Release`
+file (`InRelease`, or `Release` + `Release.gpg`) is signed by Anthropic's APT key (fingerprint
 `31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE`, copy in [`keys/`](keys/)) and
 still within its `Valid-Until` date.
 

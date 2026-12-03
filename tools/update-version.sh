@@ -9,7 +9,7 @@
 #
 #  Chaîne de confiance (comme apt) :
 #    clé officielle d'Anthropic (empreinte figée ci-dessous)
-#      → signe le fichier InRelease (vérifié avec gpgv, date de validité comprise)
+#      → signe l'index Release (InRelease, ou Release + Release.gpg ; vérifié avec gpgv, date de validité comprise)
 #        → qui donne l'empreinte SHA-256 de l'index Packages (vérifiée)
 #          → qui donne l'empreinte SHA-256 du .deb (vérifiée par Flatpak
 #            sur la machine de l'utilisateur).
@@ -44,16 +44,27 @@ fpr=$(gpg --batch --show-keys --with-colons "$KEY_FILE" | awk -F: '/^fpr:/{print
 [[ "$fpr" == "$KEY_FPR" ]] || stop "empreinte de la clé inattendue : $fpr"
 gpg --batch --dearmor < "$KEY_FILE" > "$tmp/anthropic.gpg"   # format binaire pour gpgv
 
-# --- 2. Vérifier la signature du fichier InRelease ---------------------------
-curl -fsSL --retry 3 -o "$tmp/InRelease" "$REPO_URL/dists/stable/InRelease"
-# gpgv : vérifie la signature et n'écrit QUE le texte signé dans Release.
-# --status-fd 3 : rapport lisible par la machine (ligne VALIDSIG).
-gpgv --keyring "$tmp/anthropic.gpg" --status-fd 3 --output "$tmp/Release" \
-     "$tmp/InRelease" 3>"$tmp/status" 2>/dev/null \
-  || stop "signature du fichier InRelease invalide"
+# --- 2. Vérifier la signature de l'index Release -----------------------------
+# Deux formats APT standard, comme apt lui-même :
+#   - InRelease : Release avec signature intégrée (préféré) ;
+#   - Release + Release.gpg : signature séparée (Anthropic n'a publié que
+#     ce format à partir du 02/12/2026).
+# gpgv --status-fd 3 : rapport lisible par la machine (ligne VALIDSIG).
+if curl -fsSL --retry 3 -o "$tmp/InRelease" "$REPO_URL/dists/stable/InRelease" 2>/dev/null; then
+  # --output : n'écrit QUE le texte signé dans Release (rien de non signé)
+  gpgv --keyring "$tmp/anthropic.gpg" --status-fd 3 --output "$tmp/Release" \
+       "$tmp/InRelease" 3>"$tmp/status" 2>/dev/null \
+    || stop "signature du fichier InRelease invalide"
+else
+  curl -fsSL --retry 3 -o "$tmp/Release"     "$REPO_URL/dists/stable/Release"
+  curl -fsSL --retry 3 -o "$tmp/Release.gpg" "$REPO_URL/dists/stable/Release.gpg"
+  gpgv --keyring "$tmp/anthropic.gpg" --status-fd 3 \
+       "$tmp/Release.gpg" "$tmp/Release" 3>"$tmp/status" 2>/dev/null \
+    || stop "signature du fichier Release invalide"
+fi
 # La signature doit venir de la clé principale attendue (dernier champ de VALIDSIG)
 awk -v k="$KEY_FPR" '$2 == "VALIDSIG" && $NF == k { ok = 1 } END { exit !ok }' "$tmp/status" \
-  || stop "InRelease signé par une autre clé"
+  || stop "index Release signé par une autre clé"
 
 # Date limite : protège contre le rejeu d'un ancien index (toujours signé, mais périmé)
 valid_until=$(sed -n 's/^Valid-Until: //p' "$tmp/Release")
