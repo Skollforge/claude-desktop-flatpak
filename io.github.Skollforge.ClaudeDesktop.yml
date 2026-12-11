@@ -77,9 +77,9 @@ modules:
       # VERSION — le .deb officiel, récupéré sur la machine de l'utilisateur
       - type: extra-data
         filename: claude-desktop.deb
-        url: https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_18.57950.2_amd64.deb
-        sha256: de426079f44620487d159b368d3129ebd6bd88d9756ef9dceb4104896dbbb8f4
-        size: 204696840
+        url: https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.9903.1_amd64.deb
+        sha256: 8b615bee7356063648abccaf8e8213bfd0bea095f57fb25415d0ab207a333ae3
+        size: 204769172
       - type: file
         path: apply_extra.sh
       - type: file
