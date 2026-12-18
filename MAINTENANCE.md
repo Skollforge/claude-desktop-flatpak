@@ -52,5 +52,9 @@ Relancer à la main : `gh workflow run "Build & publish" -R Skollforge/claude-de
 - Clé de signature du dépôt Flatpak : la privée n'existe qu'en secret GitHub et chez le
   mainteneur. Si elle change, mettre à jour `skollforge-claude.gpg` **et** la clé intégrée
   dans `site/*.flatpakrepo` (les installations existantes devront réimporter la clé).
+- Changement de clé (12/2026) : le robot signe avec **deux** clés (ancienne `OLD_KEY`, secret
+  `GPG_PRIVATE_KEY` ; nouvelle Skollforge `NEW_KEY`, sous-clé de signature seule en secret
+  `GPG_SIGNING_SUBKEY` + `GPG_SIGNING_PASSPHRASE`). Fin de transition : retirer `OLD_KEY` et
+  `--gpg-sign=$OLD_KEY` du workflow, puis supprimer le secret `GPG_PRIVATE_KEY`.
 - Flathub : soumission impossible (politique sur le code généré par IA, marque
   « Claude », exception `flatpak-spawn --host`).

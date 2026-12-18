@@ -43,6 +43,15 @@ The repository is **GPG-signed**; its public key is in
 [`skollforge-claude.gpg`](skollforge-claude.gpg) and embedded in the
 `.flatpakrepo` file.
 
+**Signing key changed (December 2026).** Installs added before this date
+trust the old key, which keeps signing alongside the new one for a transition
+period. To switch now, import the new key:
+
+```bash
+curl -fsSLO https://skollforge.github.io/claude-desktop-flatpak/skollforge-claude.gpg
+flatpak remote-modify --user --gpg-import=skollforge-claude.gpg skollforge-claude
+```
+
 Update: `flatpak update`. Uninstall:
 `flatpak uninstall --delete-data io.github.Skollforge.ClaudeDesktop`.
 
@@ -153,3 +162,7 @@ un environnement stable, pas la sécurité. Pour le garder dans la bulle :
 `flatpak override --user --no-talk-name=org.freedesktop.Flatpak io.github.Skollforge.ClaudeDesktop`.
 
 Installation : voir la section *Install* ci-dessus. Cowork : en cours (WIP).
+
+**Clé de signature changée (décembre 2026)** : les installations plus
+anciennes restent servies (l'ancienne clé signe aussi pendant la transition) ;
+pour basculer dès maintenant, importez la nouvelle clé (commandes ci-dessus).

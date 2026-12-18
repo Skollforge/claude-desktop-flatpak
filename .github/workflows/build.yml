@@ -88,23 +88,56 @@ jobs:
             --disable-rofiles-fuse --default-branch=stable \
             --repo=public/repo build-dir "$MANIFEST"
 
-      - name: Clé de signature
+      # Changement de clé, période de transition : chaque commit et le résumé
+      # sont signés par l'ANCIENNE clé (installations existantes, qui ne
+      # connaissent qu'elle) ET par la NOUVELLE (Skollforge, distribuée par le
+      # .flatpakrepo). Flatpak accepte une signature valide d'une clé connue,
+      # il ignore les autres. Fin de transition : retirer OLD_KEY et son secret.
+      - name: Clés de signature
         env:
+          OLD_KEY: B84343AFA0FCEC9F5C2C13A6D843B8B06B9E9EF1  # gitleaks:allow (empreinte publique)
+          NEW_KEY: CE7C65E579401FA0F2C3808E9336E2F4D99A4A91  # gitleaks:allow (empreinte publique)
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_SIGNING_SUBKEY: ${{ secrets.GPG_SIGNING_SUBKEY }}
+          GPG_SIGNING_PASSPHRASE: ${{ secrets.GPG_SIGNING_PASSPHRASE }}
         run: |
-          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
-          echo "KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/{print $10; exit}')" >> "$GITHUB_ENV"
+          set -euo pipefail
+          # La nouvelle clé n'a que sa sous-clé de signature (la principale
+          # reste chez le mainteneur), protégée par phrase de passe : on la
+          # confie à l'agent (allow-preset-passphrase), jamais à un fichier.
+          install -d -m 700 ~/.gnupg
+          echo allow-preset-passphrase >> ~/.gnupg/gpg-agent.conf
+          gpgconf --kill gpg-agent
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          printf '%s\n' "$GPG_SIGNING_SUBKEY" | gpg --batch --import
+          preset="$(gpgconf --list-dirs libexecdir)/gpg-preset-passphrase"
+          gpg --list-secret-keys --with-keygrip --with-colons "$NEW_KEY" \
+            | awk -F: '/^grp:/{print $10}' \
+            | while read -r grip; do
+                printf '%s' "$GPG_SIGNING_PASSPHRASE" | "$preset" --preset "$grip"
+              done
+          # Échec immédiat si une des deux clés ne signe pas
+          for k in "$OLD_KEY" "$NEW_KEY"; do
+            echo test | gpg --batch --pinentry-mode error --local-user "$k" --detach-sign >/dev/null
+          done
+          echo "SIGN_ARGS=--gpg-sign=$OLD_KEY --gpg-sign=$NEW_KEY" >> "$GITHUB_ENV"
 
       - name: Signer et générer les métadonnées du dépôt
         run: |
           # Signe le commit de l'appli, puis le résumé (summary) du dépôt.
-          flatpak build-sign --gpg-sign="$KEYID" public/repo io.github.Skollforge.ClaudeDesktop stable
-          flatpak build-update-repo --gpg-sign="$KEYID" --generate-static-deltas \
+          # shellcheck disable=SC2086 # SIGN_ARGS : deux options voulues
+          flatpak build-sign $SIGN_ARGS public/repo io.github.Skollforge.ClaudeDesktop stable
+          # shellcheck disable=SC2086
+          flatpak build-update-repo $SIGN_ARGS --generate-static-deltas \
             --default-branch=stable --prune --prune-depth=5 \
             --title="Claude Desktop (unofficial, Skollforge)" public/repo
 
+      # La clé publique n'est écrite qu'à un endroit (skollforge-claude.gpg) :
+      # le .flatpakrepo publié la reçoit ici.
       - name: Pages du site
-        run: cp site/* skollforge-claude.gpg public/
+        run: |
+          cp site/* skollforge-claude.gpg public/
+          echo "GPGKey=$(base64 -w0 skollforge-claude.gpg)" >> public/skollforge-claude.flatpakrepo
 
       - uses: actions/upload-pages-artifact@v3
         with:
