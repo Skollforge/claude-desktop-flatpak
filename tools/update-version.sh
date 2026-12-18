@@ -47,20 +47,29 @@ gpg --batch --dearmor < "$KEY_FILE" > "$tmp/anthropic.gpg"   # format binaire po
 # --- 2. Vérifier la signature de l'index Release -----------------------------
 # Deux formats APT standard, comme apt lui-même :
 #   - InRelease : Release avec signature intégrée (préféré) ;
-#   - Release + Release.gpg : signature séparée (Anthropic n'a publié que
+#   - Release + Release.gpg : signature séparée, utilisée si InRelease manque
+#     ou est mal signé (Anthropic n'a publié que
 #     ce format à partir du 02/12/2026).
 # gpgv --status-fd 3 : rapport lisible par la machine (ligne VALIDSIG).
-if curl -fsSL --retry 3 -o "$tmp/InRelease" "$REPO_URL/dists/stable/InRelease" 2>/dev/null; then
-  # --output : n'écrit QUE le texte signé dans Release (rien de non signé)
-  gpgv --keyring "$tmp/anthropic.gpg" --status-fd 3 --output "$tmp/Release" \
-       "$tmp/InRelease" 3>"$tmp/status" 2>/dev/null \
-    || stop "signature du fichier InRelease invalide"
-else
+verifie_release() {
   curl -fsSL --retry 3 -o "$tmp/Release"     "$REPO_URL/dists/stable/Release"
   curl -fsSL --retry 3 -o "$tmp/Release.gpg" "$REPO_URL/dists/stable/Release.gpg"
   gpgv --keyring "$tmp/anthropic.gpg" --status-fd 3 \
        "$tmp/Release.gpg" "$tmp/Release" 3>"$tmp/status" 2>/dev/null \
     || stop "signature du fichier Release invalide"
+}
+if curl -fsSL --retry 3 -o "$tmp/InRelease" "$REPO_URL/dists/stable/InRelease" 2>/dev/null; then
+  # --output : n'écrit QUE le texte signé dans Release (rien de non signé)
+  if ! gpgv --keyring "$tmp/anthropic.gpg" --status-fd 3 --output "$tmp/Release" \
+       "$tmp/InRelease" 3>"$tmp/status" 2>/dev/null; then
+    # InRelease mal signé (déjà vu le 18/12/2026, erreur de publication) :
+    # repli sur Release + Release.gpg, qui doivent eux-mêmes être bien signés.
+    echo "::warning::InRelease d'Anthropic : signature invalide, repli sur Release + Release.gpg"
+    rm -f "$tmp/Release" "$tmp/status"
+    verifie_release
+  fi
+else
+  verifie_release
 fi
 # La signature doit venir de la clé principale attendue (dernier champ de VALIDSIG)
 awk -v k="$KEY_FPR" '$2 == "VALIDSIG" && $NF == k { ok = 1 } END { exit !ok }' "$tmp/status" \
