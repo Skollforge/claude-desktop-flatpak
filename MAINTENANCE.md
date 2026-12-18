@@ -56,7 +56,7 @@ Relancer à la main : `gh workflow run "Build & publish" -R Skollforge/claude-de
   mettre à jour `skollforge-claude.gpg` **seulement** (export minimal : principale + sous-clé de
   signature) : le workflow l'ajoute au `.flatpakrepo` publié. Jamais de `GPGKey=` dans `site/`.
   Les installations existantes devront réimporter la clé.
-- **Expiration** de la sous-clé de signature : **09/12/2028**. Une signature d'une clé expirée est
+- **Expiration** de la sous-clé de signature : **15/12/2036** (prolongée le 18/12/2026). Une signature d'une clé expirée est
   refusée par tous les clients, et une prolongation ne leur parvient pas d'elle-même (réimport).
   Prolonger ou remplacer **au moins 6 mois avant**, avec double signature comme en 12/2026.
 - Transition de 12/2026 (fin prévue le **31/03/2027**, annoncée dans le README) : le robot signe aussi avec l'ancienne clé (`OLD_KEY`, secret
