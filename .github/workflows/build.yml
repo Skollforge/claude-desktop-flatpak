@@ -33,7 +33,7 @@ jobs:
       changed: ${{ steps.up.outputs.changed }}
       version: ${{ steps.up.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Lire la version officielle
         id: up
@@ -59,7 +59,7 @@ jobs:
     env:
       MANIFEST: io.github.Skollforge.ClaudeDesktop.yml
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: main   # inclut le commit de version éventuel du job précédent
           persist-credentials: false   # pas de jeton GitHub laissé dans .git/config
@@ -180,7 +180,7 @@ jobs:
         if: always()
         run: |
           gpgconf --kill gpg-agent || true
-          [ -n "${GNUPGHOME:-}" ] && rm -rf "$GNUPGHOME"
+          if [ -n "${GNUPGHOME:-}" ]; then rm -rf "$GNUPGHOME"; fi
 
       # La clé publique n'est écrite qu'à un endroit (skollforge-claude.gpg) :
       # le .flatpakrepo publié la reçoit ici.
@@ -204,4 +204,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
