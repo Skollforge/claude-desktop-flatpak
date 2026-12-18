@@ -47,9 +47,9 @@ gpg --batch --dearmor < "$KEY_FILE" > "$tmp/anthropic.gpg"   # format binaire po
 # --- 2. Vérifier la signature de l'index Release -----------------------------
 # Deux formats APT standard, comme apt lui-même :
 #   - InRelease : Release avec signature intégrée (préféré) ;
-#   - Release + Release.gpg : signature séparée, utilisée si InRelease manque
-#     ou est mal signé (Anthropic n'a publié que
-#     ce format à partir du 02/12/2026).
+#   - Release + Release.gpg : signature séparée, repli si InRelease manque
+#     ou est mal signé (InRelease absent du 02/12 au ~18/12/2026, puis
+#     mal signé le 18/12/2026).
 # gpgv --status-fd 3 : rapport lisible par la machine (ligne VALIDSIG).
 verifie_release() {
   curl -fsSL --retry 3 -o "$tmp/Release"     "$REPO_URL/dists/stable/Release"

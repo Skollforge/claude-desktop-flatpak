@@ -31,7 +31,9 @@ Relancer à la main : `gh workflow run "Build & publish" -R Skollforge/claude-de
 - **Index APT** : `tools/update-version.sh` s'arrête (`ERREUR : …`) dès qu'un maillon de la
   chaîne de confiance manque. Le tester en local (besoin de `gpg`/`gpgv`) sur une **copie**,
   car il modifie le manifeste. Formats déjà rencontrés : `InRelease` (jusqu'au 02/12/2026),
-  puis `Release` + `Release.gpg`.
+  puis `Release` + `Release.gpg`. Avertissement « repli sur Release + Release.gpg » dans le
+  journal = `InRelease` cassé chez Anthropic (vu le 18/12/2026) : sans gravité tant que le
+  `Release` séparé est bien signé.
 - **Changement de clé d'Anthropic** : ne jamais remplacer la clé sans vérifier la nouvelle
   empreinte dans la documentation officielle (`code.claude.com/docs/en/desktop-linux`).
 - **Structure du `.deb`** : si `apply_extra.sh` échoue chez l'utilisateur, comparer
