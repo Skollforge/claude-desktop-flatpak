@@ -78,7 +78,7 @@ jobs:
           flatpak install --user -y --noninteractive flathub org.flatpak.Builder
 
       # Construction SANS la clé de signature : du code tiers tourne ici
-      # (runtimes, outils), la clé privée n'est importée qu'après.
+      # (runtimes, outils) : les clés ne viennent jamais ici (job « sign »).
       - name: Construire
         run: |
           mkdir -p public
@@ -88,11 +88,46 @@ jobs:
             --disable-rofiles-fuse --default-branch=stable \
             --repo=public/repo build-dir "$MANIFEST"
 
+      # Dépôt NON signé, transmis au job « sign » (machine neuve)
+      - name: Archiver le dépôt
+        run: tar -C public -cf depot.tar repo
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: depot-non-signe
+          path: depot.tar
+          retention-days: 1
+
+  # Signature sur une machine neuve : aucun code tiers n'y tourne après
+  # l'import des clés (seulement apt avant, et des actions épinglées par SHA).
+  # Les clés ne touchent jamais la machine de construction.
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: depot-non-signe
+
+      - name: Outils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak
+          mkdir -p public && tar -C public -xf depot.tar
+
       # Changement de clé, période de transition : chaque commit et le résumé
       # sont signés par l'ANCIENNE clé (installations existantes, qui ne
       # connaissent qu'elle) ET par la NOUVELLE (Skollforge, distribuée par le
       # .flatpakrepo). Flatpak accepte une signature valide d'une clé connue,
-      # il ignore les autres. Fin de transition : retirer OLD_KEY et son secret.
+      # il ignore les autres. Fin de transition : supprimer le secret
+      # GPG_PRIVATE_KEY suffit (l'ancienne clé est alors ignorée), puis
+      # retirer OLD_KEY et ce qui la concerne (voir MAINTENANCE.md).
       - name: Clés de signature
         env:
           OLD_KEY: B84343AFA0FCEC9F5C2C13A6D843B8B06B9E9EF1  # gitleaks:allow (empreinte publique)
@@ -102,13 +137,14 @@ jobs:
           GPG_SIGNING_PASSPHRASE: ${{ secrets.GPG_SIGNING_PASSPHRASE }}
         run: |
           set -euo pipefail
+          # Trousseau neuf, hors de ~/.gnupg, effacé en fin de job
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
           # La nouvelle clé n'a que sa sous-clé de signature (la principale
           # reste chez le mainteneur), protégée par phrase de passe : on la
           # confie à l'agent (allow-preset-passphrase), jamais à un fichier.
-          install -d -m 700 ~/.gnupg
-          echo allow-preset-passphrase >> ~/.gnupg/gpg-agent.conf
-          gpgconf --kill gpg-agent
-          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          echo allow-preset-passphrase > "$GNUPGHOME/gpg-agent.conf"
           printf '%s\n' "$GPG_SIGNING_SUBKEY" | gpg --batch --import
           preset="$(gpgconf --list-dirs libexecdir)/gpg-preset-passphrase"
           gpg --list-secret-keys --with-keygrip --with-colons "$NEW_KEY" \
@@ -116,21 +152,35 @@ jobs:
             | while read -r grip; do
                 printf '%s' "$GPG_SIGNING_PASSPHRASE" | "$preset" --preset "$grip"
               done
-          # Échec immédiat si une des deux clés ne signe pas
-          for k in "$OLD_KEY" "$NEW_KEY"; do
+          cles=("$NEW_KEY")
+          if [ -n "$GPG_PRIVATE_KEY" ]; then
+            printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+            cles+=("$OLD_KEY")
+          fi
+          # Échec immédiat si une clé ne signe pas
+          args=""
+          for k in "${cles[@]}"; do
             echo test | gpg --batch --pinentry-mode error --local-user "$k" --detach-sign >/dev/null
+            args="$args --gpg-sign=$k"
           done
-          echo "SIGN_ARGS=--gpg-sign=$OLD_KEY --gpg-sign=$NEW_KEY" >> "$GITHUB_ENV"
+          echo "SIGN_ARGS=$args" >> "$GITHUB_ENV"
 
       - name: Signer et générer les métadonnées du dépôt
         run: |
           # Signe le commit de l'appli, puis le résumé (summary) du dépôt.
-          # shellcheck disable=SC2086 # SIGN_ARGS : deux options voulues
+          # shellcheck disable=SC2086 # SIGN_ARGS : une option par clé, voulu
           flatpak build-sign $SIGN_ARGS public/repo io.github.Skollforge.ClaudeDesktop stable
           # shellcheck disable=SC2086
           flatpak build-update-repo $SIGN_ARGS --generate-static-deltas \
             --default-branch=stable --prune --prune-depth=5 \
             --title="Claude Desktop (unofficial, Skollforge)" public/repo
+
+      # Clés effacées avant toute autre action, même en cas d'échec
+      - name: Effacer les clés
+        if: always()
+        run: |
+          gpgconf --kill gpg-agent || true
+          [ -n "${GNUPGHOME:-}" ] && rm -rf "$GNUPGHOME"
 
       # La clé publique n'est écrite qu'à un endroit (skollforge-claude.gpg) :
       # le .flatpakrepo publié la reçoit ici.
@@ -139,12 +189,12 @@ jobs:
           cp site/* skollforge-claude.gpg public/
           echo "GPGKey=$(base64 -w0 skollforge-claude.gpg)" >> public/skollforge-claude.flatpakrepo
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: public
 
   deploy:
-    needs: build
+    needs: sign
     runs-on: ubuntu-24.04
     permissions:
       pages: write      # publication sur GitHub Pages

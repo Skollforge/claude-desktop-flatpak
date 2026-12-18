@@ -44,11 +44,13 @@ The repository is **GPG-signed**; its public key is in
 `.flatpakrepo` file.
 
 **Signing key changed (December 2026).** Installs added before this date
-trust the old key, which keeps signing alongside the new one for a transition
-period. To switch now, import the new key:
+trust the old key, which keeps signing alongside the new one **until
+31 March 2027**. After that date, they will refuse updates until they import
+the new key (fingerprint `CE7C 65E5 7940 1FA0 F2C3 808E 9336 E2F4 D99A 4A91`):
 
 ```bash
 curl -fsSLO https://skollforge.github.io/claude-desktop-flatpak/skollforge-claude.gpg
+gpg --show-keys skollforge-claude.gpg   # check the fingerprint above
 flatpak remote-modify --user --gpg-import=skollforge-claude.gpg skollforge-claude
 ```
 
@@ -164,5 +166,7 @@ un environnement stable, pas la sécurité. Pour le garder dans la bulle :
 Installation : voir la section *Install* ci-dessus. Cowork : en cours (WIP).
 
 **Clé de signature changée (décembre 2026)** : les installations plus
-anciennes restent servies (l'ancienne clé signe aussi pendant la transition) ;
-pour basculer dès maintenant, importez la nouvelle clé (commandes ci-dessus).
+anciennes restent servies jusqu’au **31 mars 2027** (l’ancienne clé signe aussi
+d’ici là) ; ensuite, leurs mises à jour seront refusées tant que la nouvelle
+clé (empreinte `CE7C 65E5 7940 1FA0 F2C3 808E 9336 E2F4 D99A 4A91`) n’est pas
+importée : commandes ci-dessus.

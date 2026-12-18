@@ -19,10 +19,10 @@ Notes pour reprendre ce dépôt à froid (humain ou assistant).
 
 1. Le job `check` lance `tools/update-version.sh`. Si une nouvelle version existe : commit
    « Claude Desktop X.Y.Z » sur `main`.
-2. Le job `build` construit avec `org.flatpak.Builder`, **puis** importe la clé (secret
-   `GPG_PRIVATE_KEY`) et signe (`build-sign` + `build-update-repo`).
-3. Le job `deploy` publie `public/` sur GitHub Pages.
-4. Côté utilisateur, `flatpak update` télécharge le nouveau `.deb` et relance `apply_extra`.
+2. Le job `build` construit avec `org.flatpak.Builder`, sans aucune clé, et transmet le dépôt non signé.
+3. Le job `sign`, sur une machine neuve, importe la clé et signe (`build-sign` + `build-update-repo`).
+4. Le job `deploy` publie `public/` sur GitHub Pages.
+5. Côté utilisateur, `flatpak update` télécharge le nouveau `.deb` et relance `apply_extra`.
 
 Relancer à la main : `gh workflow run "Build & publish" -R Skollforge/claude-desktop-flatpak`.
 
@@ -49,12 +49,19 @@ Relancer à la main : `gh workflow run "Build & publish" -R Skollforge/claude-de
 
 - Le dépôt publié ne doit contenir **aucun fichier d'Anthropic** (ni binaire, ni icône) :
   tout passe par `extra-data` + `apply_extra.sh`.
-- Clé de signature du dépôt Flatpak : la privée n'existe qu'en secret GitHub et chez le
-  mainteneur. Si elle change, mettre à jour `skollforge-claude.gpg` **et** la clé intégrée
-  dans `site/*.flatpakrepo` (les installations existantes devront réimporter la clé).
-- Changement de clé (12/2026) : le robot signe avec **deux** clés (ancienne `OLD_KEY`, secret
-  `GPG_PRIVATE_KEY` ; nouvelle Skollforge `NEW_KEY`, sous-clé de signature seule en secret
-  `GPG_SIGNING_SUBKEY` + `GPG_SIGNING_PASSPHRASE`). Fin de transition : retirer `OLD_KEY` et
-  `--gpg-sign=$OLD_KEY` du workflow, puis supprimer le secret `GPG_PRIVATE_KEY`.
+- Clé de signature du dépôt Flatpak : clé GPG Skollforge (empreinte
+  `CE7C 65E5 7940 1FA0 F2C3 808E 9336 E2F4 D99A 4A91`), seule sa sous-clé de signature est en
+  secret GitHub (`GPG_SIGNING_SUBKEY` + `GPG_SIGNING_PASSPHRASE`). La signature se fait dans le
+  job `sign`, sur une machine où aucun code tiers ne tourne après l'import. Si la clé change,
+  mettre à jour `skollforge-claude.gpg` **seulement** (export minimal : principale + sous-clé de
+  signature) : le workflow l'ajoute au `.flatpakrepo` publié. Jamais de `GPGKey=` dans `site/`.
+  Les installations existantes devront réimporter la clé.
+- **Expiration** de la sous-clé de signature : **09/12/2028**. Une signature d'une clé expirée est
+  refusée par tous les clients, et une prolongation ne leur parvient pas d'elle-même (réimport).
+  Prolonger ou remplacer **au moins 6 mois avant**, avec double signature comme en 12/2026.
+- Transition de 12/2026 (fin prévue le **31/03/2027**, annoncée dans le README) : le robot signe aussi avec l'ancienne clé (`OLD_KEY`, secret
+  `GPG_PRIVATE_KEY`). Fin de transition : supprimer le secret suffit (l'ancienne clé est alors
+  ignorée) ; puis retirer du workflow `OLD_KEY`, la variable `GPG_PRIVATE_KEY` et le bloc
+  `if [ -n "$GPG_PRIVATE_KEY" ]`.
 - Flathub : soumission impossible (politique sur le code généré par IA, marque
   « Claude », exception `flatpak-spawn --host`).
