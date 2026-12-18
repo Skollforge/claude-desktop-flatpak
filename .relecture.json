@@ -1,33 +1,28 @@
 {
   "format": 1,
-  "commit": "2c6d8c087e49d27f158ff3becab4535f3cabb956",
-  "empreinte": "5e5d46d12e0e701641416f11c4df371552143f867113becf0792580292a08f91",
+  "commit": "a7c716a95b6d2e8dfdd8798920b0fdf09dee6472",
+  "empreinte": "f69c0227d7ae74596effc158aa7ec76cace076f8aeb7f2fecce8654a65179529",
   "date": "2026-12-18",
   "niveau": "push",
   "version": null,
   "relecteurs": [
-    "Claude Opus 5.5 — qualité",
-    "Claude Opus 5.5 — sécurité",
-    "Claude Opus 5.5 — privilèges",
-    "Claude Opus 5.5 — confidentialité",
-    "Claude Opus 5.5 — infos personnelles"
+    "Claude Opus 5.5 — sécurité"
   ],
   "outils": [
     "gitleaks 8.30.1",
-    "actionlint 1.7.12",
     "ShellCheck 0.11.0"
   ],
   "trouves": {
     "critique": 0,
-    "important": 1,
-    "mineur": 4,
-    "suggestion": 4
+    "important": 0,
+    "mineur": 1,
+    "suggestion": 0
   },
   "ouverts": {
     "critique": 0,
     "important": 0,
     "mineur": 0,
-    "suggestion": 1
+    "suggestion": 0
   },
   "derniere_complete": null,
   "rapport": "privé (hors dépôt)"
