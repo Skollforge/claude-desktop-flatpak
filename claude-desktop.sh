@@ -34,6 +34,7 @@ if flatpak-spawn --host true 2>/dev/null; then
   # On y ajoute le PATH réel de l'hôte (lu via un shell de connexion) : les
   # dossiers de l'hôte n'existent pas dans le bac à sable (sans effet ici),
   # mais les commandes lancées sur l'hôte trouvent leurs programmes.
+  # shellcheck disable=SC2016  # $PATH doit être développé côté hôte, pas ici
   HOST_PATH=$(flatpak-spawn --host sh -lc 'printf %s "$PATH"' 2>/dev/null || true)
   [ -n "$HOST_PATH" ] && export PATH="${PATH}:${HOST_PATH}"
 fi
@@ -74,6 +75,7 @@ LOCK="$USER_DATA/SingletonLock"
 # arrêter ni le lanceur, ni l'appli. setsid place l'appli dans sa propre
 # session (sans terminal de contrôle), hors de portée de ce signal ;
 # -w attend sa fin, pour pouvoir réagir à un démarrage avorté (plus bas).
+# Effet de bord : « ignorer SIGHUP » est hérité par l'appli et ses sous-processus.
 trap '' HUP
 
 lancer() {
@@ -109,32 +111,47 @@ secondes_depuis_fermeture() {
   echo $(( $(date +%s) - $(date -d "$t" +%s 2>/dev/null || echo 0) ))
 }
 
+# Succès (0) = la voie est libre pour relancer ; échec (1) = on ne relance pas.
 tuer_instance_mourante() {
   # Sans accès à l'hôte, on ne voit pas les autres instances : on attend que
   # le verrou disparaisse (fin normale de l'ancien processus, 90 s maximum).
   if ! flatpak-spawn --host true 2>/dev/null; then
     i=0
     while [ -L "$LOCK" ] && [ "$i" -lt 90 ]; do sleep 1; i=$((i + 1)); done
-    return 0
+    [ ! -L "$LOCK" ]
+    return
   fi
   # Laisser l'ancien processus finir son rangement (moins d'1 s en pratique).
-  while [ "$(secondes_depuis_fermeture)" -lt 3 ]; do sleep 1; done
+  # Au plus 5 s : un horodatage du journal décalé (fuseau) ne doit pas bloquer.
+  i=0
+  while [ "$(secondes_depuis_fermeture)" -lt 3 ] && [ "$i" -lt 5 ]; do
+    sleep 1; i=$((i + 1))
+  done
   # Processus principal de Claude (pas ses sous-processus « --type=… »), et
-  # seulement celui de CE profil : un profil de test porte --user-data-dir=<chemin>,
-  # le profil normal n'a pas cette option.
-  pids=$(flatpak-spawn --host ps -eo pid=,args= | awk -v app="$APP" -v profil="${CLAUDE_FLATPAK_CONFIG_HOME:-}" '
+  # seulement celui de CE profil : un profil de test porte --user-data-dir=<chemin>
+  # (comparé en entier, pas par préfixe), le profil normal n'a pas cette option.
+  pids=$(CLAUDE_PROFIL="${CLAUDE_FLATPAK_CONFIG_HOME:-}" flatpak-spawn --host ps -eo pid=,args= | APP="$APP" awk '
+    BEGIN { app = ENVIRON["APP"]; profil = ENVIRON["CLAUDE_PROFIL"] }
     $2 == app && $0 !~ /--type=/ {
       special = index($0, "--user-data-dir") > 0
-      if (profil == "" ? !special : index($0, "--user-data-dir=" profil) > 0) print $1
+      if (profil == "" ? !special : index($0 " ", "--user-data-dir=" profil "/Claude ") > 0) print $1
     }')
-  if [ -n "$pids" ]; then
-    # shellcheck disable=SC2086
-    flatpak-spawn --host kill -KILL $pids 2>/dev/null || true
-    sleep 1
-  fi
+  # Aucun processus identifié : on ne touche à rien (le verrou n'est peut-être
+  # pas à nous) et on ne relance pas.
+  [ -n "$pids" ] || return 1
+  # shellcheck disable=SC2086
+  flatpak-spawn --host kill -KILL $pids 2>/dev/null || true
+  sleep 1
+  # Le verrou n'est retiré que si tous les processus visés ont bien disparu.
+  for pid in $pids; do
+    if flatpak-spawn --host kill -0 "$pid" 2>/dev/null; then
+      echo "Instance précédente impossible à arrêter : abandon." >&2
+      return 1
+    fi
+  done
   # Verrou laissé par le processus tué : on le retire, comme le fait
   # Chromium pour un verrou abandonné.
-  rm -f "$USER_DATA/SingletonLock" "$USER_DATA/SingletonSocket" "$USER_DATA/SingletonCookie"
+  rm -f "$LOCK" "$USER_DATA/SingletonSocket" "$USER_DATA/SingletonCookie"
 }
 
 relais_avant=$(nb 'second-instance:')
@@ -149,9 +166,10 @@ if [ $(( $(date +%s) - debut )) -lt 20 ]; then
   sleep 1   # laisser à l'instance vivante le temps d'écrire sa ligne de relais
   if [ "$(nb 'second-instance:')" -le "$relais_avant" ] && instance_mourante; then
     echo "Instance précédente en cours de fermeture : arrêt, puis relance." >&2
-    tuer_instance_mourante
-    code=0
-    lancer "$@" || code=$?
+    if tuer_instance_mourante; then
+      code=0
+      lancer "$@" || code=$?
+    fi
   fi
 fi
 exit "$code"
