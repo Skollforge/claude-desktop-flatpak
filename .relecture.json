@@ -1,27 +1,31 @@
 {
   "format": 1,
-  "commit": "a7c716a95b6d2e8dfdd8798920b0fdf09dee6472",
-  "empreinte": "f69c0227d7ae74596effc158aa7ec76cace076f8aeb7f2fecce8654a65179529",
-  "date": "2026-12-18",
+  "commit": "24d57a45103811437acce21b984cfadb3dfa1bee",
+  "empreinte": "a3c825f87dbc24c3c0f1bc1908d921e7f662e840db35901686cbb3e84b7e2cd1",
+  "date": "2026-12-23",
   "niveau": "push",
   "version": null,
   "relecteurs": [
-    "Claude Opus 5.5 — sécurité"
+    "Claude Sonnet 5.5 — qualité",
+    "Claude Sonnet 5.5 — sécurité",
+    "Claude Sonnet 5.5 — privilèges",
+    "Claude Sonnet 5.5 — confidentialité",
+    "Claude Sonnet 5.5 — infos personnelles"
   ],
   "outils": [
-    "gitleaks 8.30.1",
-    "ShellCheck 0.11.0"
+    "gitleaks",
+    "ShellCheck"
   ],
   "trouves": {
     "critique": 0,
-    "important": 0,
-    "mineur": 1,
-    "suggestion": 0
+    "important": 3,
+    "mineur": 8,
+    "suggestion": 2
   },
   "ouverts": {
     "critique": 0,
     "important": 0,
-    "mineur": 0,
+    "mineur": 4,
     "suggestion": 0
   },
   "derniere_complete": null,
