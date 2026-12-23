@@ -56,6 +56,102 @@ esac
 # Wayland natif quand il est disponible, X11 sinon.
 export ELECTRON_OZONE_PLATFORM_HINT="${ELECTRON_OZONE_PLATFORM_HINT:-auto}"
 
-# zypak-wrapper : remplace le bac à sable de Chromium par celui de Flatpak.
-# shellcheck disable=SC2086
-exec zypak-wrapper "$APP" $EXTRA_FLAGS "$@"
+# --- Profil -------------------------------------------------------------------
+# Dossier de données de l'appli (Electron : $XDG_CONFIG_HOME/Claude).
+# CLAUDE_FLATPAK_CONFIG_HOME : profil séparé, pour les tests (CI, essais locaux).
+if [ -n "${CLAUDE_FLATPAK_CONFIG_HOME:-}" ]; then
+  export XDG_CONFIG_HOME="$CLAUDE_FLATPAK_CONFIG_HOME"
+  # L'appli doit recevoir ce profil explicitement : le filtre de
+  # tuer_instance_mourante s'appuie sur ce chemin dans la ligne de commande.
+  EXTRA_FLAGS="$EXTRA_FLAGS --user-data-dir=${XDG_CONFIG_HOME}/Claude"
+fi
+USER_DATA="${XDG_CONFIG_HOME}/Claude"
+LOG="$USER_DATA/logs/main.log"
+LOCK="$USER_DATA/SingletonLock"
+
+# --- Lancement ----------------------------------------------------------------
+# Le lanceur ignore SIGHUP : fermer le terminal d'où Claude a été lancé ne doit
+# arrêter ni le lanceur, ni l'appli. setsid place l'appli dans sa propre
+# session (sans terminal de contrôle), hors de portée de ce signal ;
+# -w attend sa fin, pour pouvoir réagir à un démarrage avorté (plus bas).
+trap '' HUP
+
+lancer() {
+  # zypak-wrapper : remplace le bac à sable de Chromium par celui de Flatpak.
+  # shellcheck disable=SC2086
+  setsid -w zypak-wrapper "$APP" $EXTRA_FLAGS "$@"
+}
+
+# --- Instance précédente en cours de fermeture --------------------------------
+# Claude n'accepte qu'une instance par profil. Quand on le ferme, l'ancien
+# processus range ses données en moins d'une seconde, puis peut attendre
+# jusqu'à 75 s l'envoi de sa télémétrie, en gardant le verrou d'instance.
+# Un lancement pendant ce délai passe la main à ce processus mourant, qui
+# n'ouvre plus de fenêtre : le clic est perdu. On détecte ce cas, on termine
+# l'ancien processus (3 s après le début de sa fermeture), puis on relance.
+
+# Nombre de lignes du journal contenant $1 (0 si pas de journal)
+nb() { if [ -f "$LOG" ]; then grep -c -- "$1" "$LOG" || true; else echo 0; fi; }
+# Numéro de la dernière ligne du journal contenant $1 (vide si aucune)
+derniere() { [ -f "$LOG" ] && grep -n -- "$1" "$LOG" | tail -n1 | cut -d: -f1; }
+
+instance_mourante() {
+  # Mourante = la dernière fermeture commencée est postérieure au dernier
+  # démarrage réussi (fenêtre créée) dans le journal de ce profil.
+  [ -L "$LOCK" ] || return 1
+  q=$(derniere 'Starting onQuitCleanup' || true)
+  p=$(derniere 'main window created' || true)
+  [ -n "$q" ] && [ "$q" -gt "${p:-0}" ]
+}
+
+secondes_depuis_fermeture() {
+  t=$(grep -- 'Starting onQuitCleanup' "$LOG" | tail -n1 | cut -c1-19)
+  echo $(( $(date +%s) - $(date -d "$t" +%s 2>/dev/null || echo 0) ))
+}
+
+tuer_instance_mourante() {
+  # Sans accès à l'hôte, on ne voit pas les autres instances : on attend que
+  # le verrou disparaisse (fin normale de l'ancien processus, 90 s maximum).
+  if ! flatpak-spawn --host true 2>/dev/null; then
+    i=0
+    while [ -L "$LOCK" ] && [ "$i" -lt 90 ]; do sleep 1; i=$((i + 1)); done
+    return 0
+  fi
+  # Laisser l'ancien processus finir son rangement (moins d'1 s en pratique).
+  while [ "$(secondes_depuis_fermeture)" -lt 3 ]; do sleep 1; done
+  # Processus principal de Claude (pas ses sous-processus « --type=… »), et
+  # seulement celui de CE profil : un profil de test porte --user-data-dir=<chemin>,
+  # le profil normal n'a pas cette option.
+  pids=$(flatpak-spawn --host ps -eo pid=,args= | awk -v app="$APP" -v profil="${CLAUDE_FLATPAK_CONFIG_HOME:-}" '
+    $2 == app && $0 !~ /--type=/ {
+      special = index($0, "--user-data-dir") > 0
+      if (profil == "" ? !special : index($0, "--user-data-dir=" profil) > 0) print $1
+    }')
+  if [ -n "$pids" ]; then
+    # shellcheck disable=SC2086
+    flatpak-spawn --host kill -KILL $pids 2>/dev/null || true
+    sleep 1
+  fi
+  # Verrou laissé par le processus tué : on le retire, comme le fait
+  # Chromium pour un verrou abandonné.
+  rm -f "$USER_DATA/SingletonLock" "$USER_DATA/SingletonSocket" "$USER_DATA/SingletonCookie"
+}
+
+relais_avant=$(nb 'second-instance:')
+debut=$(date +%s)
+code=0
+lancer "$@" || code=$?
+
+# Démarrage avorté en quelques secondes, sans qu'une instance vivante ait pris
+# le relais (elle écrit « second-instance: » dans le journal) : si une
+# instance mourante bloquait, on l'arrête et on relance, une seule fois.
+if [ $(( $(date +%s) - debut )) -lt 20 ]; then
+  sleep 1   # laisser à l'instance vivante le temps d'écrire sa ligne de relais
+  if [ "$(nb 'second-instance:')" -le "$relais_avant" ] && instance_mourante; then
+    echo "Instance précédente en cours de fermeture : arrêt, puis relance." >&2
+    tuer_instance_mourante
+    code=0
+    lancer "$@" || code=$?
+  fi
+fi
+exit "$code"
